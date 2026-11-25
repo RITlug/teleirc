@@ -46,6 +46,9 @@ func (tg *Client) SendMessage(msg string) {
 
 	newMsg := tgbotapi.NewMessage(tg.Settings.ChatID, "")
 	newMsg.Text = msg
+	if tg.Settings.QuoteNick {
+		newMsg.ParseMode = "HTML"
+	}
 
 	if _, err := api.Send(newMsg); err != nil {
 		var attempts int = 0
