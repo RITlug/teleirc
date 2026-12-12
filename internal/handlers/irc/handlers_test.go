@@ -1080,6 +1080,68 @@ func TestMessageHandlerFull(t *testing.T) {
 	})
 }
 
+func TestMessageHandlerAction(t *testing.T) {
+	tests := []struct {
+		name string
+		msg  string
+		want string
+	}{
+		{
+			name: "multiword",
+			msg:  "\x01ACTION waves hello to everyone\x01",
+			want: "* SomeUser waves hello to everyone",
+		},
+		{
+			name: "empty",
+			msg:  "\x01ACTION\x01",
+			want: "* SomeUser",
+		},
+		{
+			name: "mirc_colored",
+			msg:  "\x01ACTION \x0304,02waves\x03 \x02boldly\x02\x01",
+			want: "* SomeUser waves boldly",
+		},
+		{
+			name: "unicode",
+			msg:  "\x01ACTION drinks café ☕\x01",
+			want: "* SomeUser drinks café ☕",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			defer ctrl.Finish()
+
+			ircSettings := internal.IRCSettings{
+				IRCBlacklist: []string{},
+				Prefix:       "<<",
+				Suffix:       ">>",
+				Channel:      "#testchannel",
+			}
+
+			mockClient := NewMockClientInterface(ctrl)
+			mockLogger := internal.NewMockDebugLogger(ctrl)
+			mockClient.EXPECT().Logger().Return(mockLogger)
+			mockLogger.EXPECT().LogDebug(gomock.Eq("messageHandler triggered"))
+			mockClient.EXPECT().IRCSettings().Return(&ircSettings).AnyTimes()
+			mockClient.EXPECT().SendToTg(gomock.Eq(tc.want))
+
+			myHandler := messageHandler(mockClient)
+			myHandler(&girc.Client{}, girc.Event{
+				Source: &girc.Source{
+					Name: "SomeUser",
+				},
+				Command: girc.PRIVMSG,
+				Params: []string{
+					"#testchannel",
+					tc.msg,
+				},
+			})
+		})
+	}
+}
+
 func TestMessageHandlerWrongChannel(t *testing.T) {
 	ctrl := gomock.NewController(t)
 
